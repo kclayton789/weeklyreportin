@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rice Investment — Weekly Reporting Package Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --navy: #002469;
+  --navy-mid: #1a3a6e;
+  --gold: #C6973F;
+  --gold-light: #f5ecd8;
+  --gold-dark: #a07830;
+  --bg: #f4f3f0;
+  --paper: #faf9f7;
+  --white: #ffffff;
+  --ink: #1c1a18;
+  --ink2: #3a3835;
+  --muted: #8a8680;
+  --rule: #dedad4;
+  --danger: #b91c1c;
+  --success: #166534;
+  --shadow-sm: 0 1px 4px rgba(0,0,0,0.07);
+  --shadow: 0 2px 12px rgba(0,0,0,0.09), 0 1px 3px rgba(0,0,0,0.05);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.13);
+}
+
+body { background: var(--bg); color: var(--ink); font-family: 'Source Sans 3', sans-serif; min-height: 100vh; font-size: 14px; }
+
+/* ── Header ── */
+header {
+  background: var(--navy);
+  color: white;
+  height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 32px;
+  box-shadow: 0 2px 16px rgba(0,0,36,0.3);
+  position: sticky;
+  top: 0;
+  z-index: 200;
+}
+
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-mark { width: 32px; height: 32px; background: var(--gold); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
+.logo-text h1 { font-family: 'Libre Baskerville', serif; font-size: 15px; font-weight: 700; line-height: 1.1; }
+.logo-text p { font-size: 10px; color: rgba(255,255,255,0.45); letter-spacing: 0.1em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; margin-top: 1px; }
+
+.header-right { display: flex; align-items: center; gap: 10px; }
+
+.pkg-date-input {
+  background: rgba(255,255,255,0.1);
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 4px;
+  color: white;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px;
+  padding: 6px 12px;
+  outline: none;
+  width: 175px;
+  transition: border-color 0.2s;
+}
+.pkg-date-input:focus { border-color: var(--gold); }
+.pkg-date-input::placeholder { color: rgba(255,255,255,0.3); }
+
+.count-badge { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(255,255,255,0.5); padding: 5px 12px; background: rgba(255,255,255,0.07); border-radius: 100px; border: 1px solid rgba(255,255,255,0.1); }
+
+.btn-gen {
+  background: var(--gold);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 18px;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+.btn-gen:hover:not(:disabled) { background: var(--gold-dark); box-shadow: 0 3px 12px rgba(198,151,63,0.35); }
+.btn-gen:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-gen .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+.btn-gen.loading .spinner { display: block; }
+.btn-gen.loading .btn-icon { display: none; }
+
+/* ── Layout ── */
+.layout { display: grid; grid-template-columns: 1fr 340px; min-height: calc(100vh - 58px); }
+
+/* ── Left pane ── */
+.sections-pane { padding: 26px 30px 40px; border-right: 1px solid var(--rule); }
+.pane-eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); margin-bottom: 4px; }
+.pane-heading { font-family: 'Libre Baskerville', serif; font-size: 21px; font-weight: 700; color: var(--navy); margin-bottom: 20px; }
+.sections-list { display: flex; flex-direction: column; gap: 11px; }
+
+/* Section card */
+.section-card { background: var(--white); border: 1px solid var(--rule); border-radius: 5px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.section-card:hover { box-shadow: var(--shadow); }
+
+.sec-header { display: flex; align-items: center; gap: 10px; padding: 11px 14px; cursor: pointer; user-select: none; transition: background 0.15s; }
+.sec-header:hover { background: #f8f7f4; }
+.sec-bar { width: 4px; height: 28px; border-radius: 2px; flex-shrink: 0; }
+.sec-num { font-family: 'Libre Baskerville', serif; font-size: 14px; font-weight: 700; color: var(--navy); width: 20px; flex-shrink: 0; }
+.sec-label { font-family: 'Libre Baskerville', serif; font-size: 15px; font-weight: 700; color: var(--ink); flex: 1; }
+.sec-badge { font-family: 'JetBrains Mono', monospace; font-size: 10px; padding: 2px 9px; border-radius: 100px; flex-shrink: 0; font-weight: 500; }
+.sec-arrow { color: var(--muted); font-size: 10px; flex-shrink: 0; transition: transform 0.2s; }
+.section-card.collapsed .sec-arrow { transform: rotate(-90deg); }
+
+.drop-zone { border-top: 1px solid var(--rule); min-height: 60px; position: relative; transition: background 0.15s; }
+.section-card.collapsed .drop-zone { display: none; }
+.drop-zone.drag-over { background: var(--gold-light); border-top-color: var(--gold); }
+.drop-zone.drag-over::after {
+  content: 'Drop PDF here';
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 600; color: var(--gold-dark);
+  letter-spacing: 0.06em; text-transform: uppercase;
+  font-family: 'JetBrains Mono', monospace; pointer-events: none;
+}
+
+.drop-placeholder { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 16px; color: var(--muted); font-size: 12px; min-height: 60px; }
+
+.doc-items { padding: 7px; display: flex; flex-direction: column; gap: 4px; }
+
+.doc-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 7px 10px; background: var(--paper);
+  border: 1px solid var(--rule); border-radius: 4px;
+  font-size: 13px; cursor: grab; transition: all 0.15s;
+  animation: fadeSlide 0.17s ease;
+}
+.doc-item:active { cursor: grabbing; }
+.doc-item.dragging { opacity: 0.25; }
+.doc-item:hover { background: var(--white); border-color: #ccc8c0; box-shadow: var(--shadow-sm); }
+
+.doc-handle { color: var(--muted); font-size: 12px; opacity: 0.35; flex-shrink: 0; }
+.doc-item:hover .doc-handle { opacity: 0.7; }
+.doc-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; color: var(--ink2); }
+.doc-pages {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--navy); background: #eef1f8; border: 1px solid #c8d0e4;
+  border-radius: 3px; padding: 2px 7px; flex-shrink: 0;
+}
+.doc-pg-start {
+  font-family: 'JetBrains Mono', monospace; font-size: 10px;
+  color: var(--muted); flex-shrink: 0;
+}
+.doc-remove { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 12px; padding: 2px 4px; border-radius: 3px; opacity: 0; transition: all 0.15s; flex-shrink: 0; }
+.doc-item:hover .doc-remove { opacity: 1; }
+.doc-remove:hover { color: var(--danger); background: #fff0f0; }
+
+.doc-rename { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 11px; padding: 2px 4px; border-radius: 3px; opacity: 0; transition: all 0.15s; flex-shrink: 0; line-height: 1; }
+.doc-item:hover .doc-rename { opacity: 1; }
+.doc-rename:hover { color: var(--gold-dark); background: var(--gold-light); }
+
+.doc-name-input {
+  flex: 1; min-width: 0;
+  border: 1.5px solid var(--gold);
+  border-radius: 3px; padding: 1px 6px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px; font-weight: 500;
+  color: var(--ink); background: white;
+  outline: none; box-shadow: 0 0 0 3px rgba(198,151,63,0.15);
+}
+
+/* Renamed indicator — small dot on doc-name when tocName differs from filename */
+.doc-name.renamed { color: var(--navy); }
+.doc-name.renamed::after { content: ' ✎'; font-size: 9px; color: var(--gold-dark); opacity: 0.7; }
+
+.ua-rename { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 11px; padding: 2px 4px; border-radius: 3px; opacity: 0; transition: all 0.15s; flex-shrink: 0; line-height: 1; }
+.ua-item:hover .ua-rename { opacity: 1; }
+.ua-rename:hover { color: var(--gold-dark); background: var(--gold-light); }
+
+/* ── Right pane ── */
+.right-pane { display: flex; flex-direction: column; background: var(--paper); height: calc(100vh - 58px); position: sticky; top: 58px; overflow: hidden; }
+
+.upload-area { padding: 16px 18px 14px; border-bottom: 1px solid var(--rule); flex-shrink: 0; }
+.area-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); margin-bottom: 8px; }
+
+.upload-drop { border: 2px dashed var(--rule); border-radius: 5px; padding: 14px 12px; text-align: center; cursor: pointer; transition: all 0.2s; position: relative; background: var(--white); }
+.upload-drop:hover, .upload-drop.drag-over { border-color: var(--gold); background: var(--gold-light); }
+.upload-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.upload-drop .ud-ico { font-size: 20px; margin-bottom: 4px; display: block; }
+.upload-drop p { font-size: 12px; color: var(--muted); line-height: 1.4; }
+.upload-drop strong { color: var(--ink2); }
+
+/* Unassigned */
+.unassigned-area { padding: 0 18px 12px; border-bottom: 1px solid var(--rule); flex-shrink: 0; }
+.unassigned-scroll { max-height: 180px; overflow-y: auto; }
+
+.ua-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 6px 9px; background: var(--white);
+  border: 1px solid var(--rule); border-radius: 4px;
+  font-size: 12px; cursor: grab; transition: all 0.15s;
+  user-select: none; margin-bottom: 4px;
+  animation: fadeSlide 0.17s ease;
+}
+.ua-item:active { cursor: grabbing; opacity: 0.4; }
+.ua-item:hover { border-color: var(--gold); background: var(--gold-light); }
+.ua-item .doc-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.ua-pages { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); flex-shrink: 0; }
+
+/* TOC Preview */
+.toc-scroll { flex: 1; overflow-y: auto; padding: 14px 18px; min-height: 0; }
+
+.toc-sheet {
+  background: var(--white); border: 1px solid var(--rule);
+  border-radius: 4px; box-shadow: var(--shadow);
+  padding: 20px 18px 22px; font-family: 'Libre Baskerville', serif;
+}
+
+.toc-sheet-title {
+  font-size: 13px; font-weight: 700; text-align: center;
+  text-decoration: underline; color: var(--ink);
+  margin-bottom: 14px; line-height: 1.4;
+}
+
+.toc-section-row { display: flex; align-items: baseline; gap: 4px; margin-top: 9px; padding-top: 2px; }
+.toc-section-row:first-child { margin-top: 0; }
+.toc-num { font-size: 12px; color: var(--ink); flex-shrink: 0; width: 18px; }
+.toc-section-name { font-size: 12px; color: var(--ink); flex: 1; min-width: 0; line-height: 1.3; }
+.toc-dots { flex: 1; border-bottom: 1px dotted #aaa; margin: 0 5px 3px; min-width: 8px; }
+.toc-page-ref { font-size: 12px; color: var(--ink); flex-shrink: 0; white-space: nowrap; }
+
+.toc-sub-row { display: flex; align-items: baseline; gap: 4px; margin-top: 2px; padding-left: 18px; }
+.toc-sub-letter { font-size: 11px; font-style: italic; color: var(--ink); flex-shrink: 0; width: 16px; }
+.toc-sub-name { font-size: 11px; font-style: italic; color: var(--ink); flex: 1; min-width: 0; line-height: 1.3; }
+.toc-sub-page { font-size: 11px; font-style: italic; color: var(--ink); flex-shrink: 0; }
+
+.toc-empty-msg { font-size: 12px; color: var(--muted); font-style: italic; text-align: center; padding: 14px 0; font-family: 'Source Sans 3', sans-serif; }
+
+/* Generate area */
+.gen-area { padding: 14px 18px; border-top: 1px solid var(--rule); background: var(--white); flex-shrink: 0; }
+
+.progress-wrap { margin-bottom: 10px; display: none; }
+.progress-wrap.visible { display: block; }
+.progress-label { font-family: 'JetBrains Mono', monospace; font-size: 10px; color: var(--muted); margin-bottom: 5px; }
+.progress-bar { height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+.progress-fill { height: 100%; background: var(--gold); width: 0%; transition: width 0.3s ease; border-radius: 2px; }
+
+.btn-gen-full {
+  width: 100%; background: var(--navy); color: white;
+  border: none; border-radius: 4px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 14px; font-weight: 600;
+  padding: 11px 16px; cursor: pointer;
+  transition: all 0.2s; display: flex;
+  align-items: center; justify-content: center; gap: 8px;
+}
+.btn-gen-full:hover:not(:disabled) { background: var(--navy-mid); box-shadow: 0 4px 16px rgba(0,36,105,0.25); }
+.btn-gen-full:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-gen-full .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+.btn-gen-full.loading .spinner { display: block; }
+.btn-gen-full.loading .btn-label { opacity: 0.6; }
+
+/* ── Send Email Button ── */
+.btn-email {
+  width: 100%; background: transparent; color: var(--navy);
+  border: 1.5px solid var(--navy); border-radius: 4px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px; font-weight: 600;
+  padding: 9px 16px; cursor: pointer;
+  transition: all 0.2s; display: flex;
+  align-items: center; justify-content: center; gap: 8px;
+  margin-top: 8px;
+}
+.btn-email:hover:not(:disabled) { background: var(--navy); color: white; box-shadow: 0 4px 16px rgba(0,36,105,0.2); }
+.btn-email:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* Error / warning */
+.warn-box {
+  background: #fef3c7; border: 1px solid #d97706;
+  border-radius: 4px; padding: 8px 12px;
+  font-size: 12px; color: #92400e;
+  margin-bottom: 10px; display: none;
+  line-height: 1.4;
+}
+.warn-box.visible { display: block; }
+
+/* ── Email Modal ── */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(0, 10, 30, 0.55);
+  backdrop-filter: blur(3px);
+  z-index: 500;
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+
+.email-modal {
+  background: var(--white);
+  border-radius: 8px;
+  box-shadow: 0 24px 64px rgba(0,0,0,0.22);
+  width: 520px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  overflow-y: auto;
+  transform: translateY(16px) scale(0.98);
+  transition: transform 0.2s ease;
+}
+.modal-overlay.open .email-modal { transform: translateY(0) scale(1); }
+
+.modal-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 22px 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.modal-title {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 16px; font-weight: 700;
+  color: var(--navy);
+  display: flex; align-items: center; gap: 8px;
+}
+.modal-close {
+  background: none; border: none; cursor: pointer;
+  color: var(--muted); font-size: 20px; padding: 2px 6px;
+  border-radius: 3px; line-height: 1;
+  transition: all 0.15s;
+}
+.modal-close:hover { background: #f0efec; color: var(--ink); }
+
+.modal-body { padding: 20px 22px; }
+
+/* Email tag input */
+.field-label {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--muted);
+  margin-bottom: 7px; display: block;
+}
+
+.email-tags-wrap {
+  border: 1.5px solid var(--rule); border-radius: 5px;
+  padding: 6px 8px; background: var(--white);
+  display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
+  cursor: text; min-height: 44px;
+  transition: border-color 0.2s;
+}
+.email-tags-wrap:focus-within { border-color: var(--navy); }
+
+.email-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  background: #eef1f8; border: 1px solid #c8d0e4;
+  border-radius: 3px; padding: 3px 8px 3px 9px;
+  font-size: 12px; color: var(--navy);
+  font-family: 'Source Sans 3', sans-serif;
+  animation: fadeSlide 0.15s ease;
+}
+.email-tag.invalid { background: #fff0f0; border-color: #f5c6c6; color: var(--danger); }
+.email-tag-remove {
+  background: none; border: none; cursor: pointer;
+  color: #8899cc; font-size: 13px; padding: 0;
+  line-height: 1; transition: color 0.15s;
+}
+.email-tag-remove:hover { color: var(--danger); }
+
+.email-tag-input {
+  border: none; outline: none; flex: 1; min-width: 140px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px; color: var(--ink);
+  background: transparent; padding: 3px 4px;
+}
+.email-tag-input::placeholder { color: var(--muted); font-size: 12px; }
+
+.email-hint {
+  font-size: 11px; color: var(--muted);
+  margin-top: 5px; font-style: italic;
+}
+
+.field-row { margin-bottom: 16px; }
+
+.text-input {
+  width: 100%; border: 1.5px solid var(--rule); border-radius: 5px;
+  padding: 9px 12px; font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px; color: var(--ink);
+  outline: none; background: var(--white);
+  transition: border-color 0.2s;
+}
+.text-input:focus { border-color: var(--navy); }
+
+textarea.text-input { resize: vertical; min-height: 90px; line-height: 1.5; }
+
+/* Info bar inside modal */
+.modal-info-bar {
+  background: #eef1f8; border: 1px solid #c8d0e4;
+  border-radius: 4px; padding: 10px 13px;
+  font-size: 12px; color: var(--navy);
+  margin-bottom: 16px; line-height: 1.5;
+  display: flex; gap: 8px; align-items: flex-start;
+}
+.modal-info-bar .info-icon { flex-shrink: 0; font-size: 14px; margin-top: 1px; }
+
+.modal-footer {
+  padding: 14px 22px 18px;
+  border-top: 1px solid var(--rule);
+  display: flex; justify-content: flex-end; gap: 10px;
+}
+
+.btn-cancel {
+  background: none; border: 1.5px solid var(--rule);
+  border-radius: 4px; padding: 9px 18px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px; font-weight: 500; color: var(--ink2);
+  cursor: pointer; transition: all 0.15s;
+}
+.btn-cancel:hover { border-color: #bbb8b0; background: #f5f4f1; }
+
+.btn-send {
+  background: var(--gold); border: none;
+  border-radius: 4px; padding: 9px 22px;
+  font-family: 'Source Sans 3', sans-serif;
+  font-size: 13px; font-weight: 600; color: white;
+  cursor: pointer; transition: all 0.2s;
+  display: flex; align-items: center; gap: 8px;
+}
+.btn-send:hover:not(:disabled) { background: var(--gold-dark); box-shadow: 0 3px 12px rgba(198,151,63,0.35); }
+.btn-send:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-send .spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,0.3); border-top-color: white; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+.btn-send.loading .spinner { display: inline-block; }
+.btn-send.loading .send-label { opacity: 0.7; }
+
+/* Snackbar */
+.snackbar { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(60px); background: var(--navy); color: white; padding: 10px 22px; border-radius: 5px; font-size: 13px; font-weight: 500; box-shadow: var(--shadow-lg); transition: transform 0.25s ease; z-index: 999; white-space: nowrap; }
+.snackbar.show { transform: translateX(-50%) translateY(0); }
+
+@keyframes fadeSlide { from { opacity: 0; transform: translateX(-5px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes spin { to { transform: rotate(360deg); } }
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-thumb { background: var(--rule); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-mark">📊</div>
+    <div class="logo-text">
+      <h1>Rice Investment Management</h1>
+      <p>Weekly Reporting Package Builder</p>
+    </div>
+  </div>
+  <div class="header-right">
+    <input type="text" class="pkg-date-input" id="pkgDate" placeholder="e.g. March 20th, 2026" oninput="updateTOCHeader()">
+    <div class="count-badge" id="countBadge">0 PDFs</div>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT: Sections -->
+  <div class="sections-pane">
+    <div class="pane-eyebrow">// Document Sections</div>
+    <div class="pane-heading">Build Your Weekly Package</div>
+    <div class="sections-list" id="sectionsList"></div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="right-pane">
+
+    <div class="upload-area">
+      <div class="area-label">// Upload PDFs</div>
+      <div class="upload-drop" id="uploadDrop">
+        <input type="file" id="fileInput" multiple accept=".pdf">
+        <span class="ud-ico">📂</span>
+        <p><strong>Drop PDF files or click to browse</strong><br>Only .pdf files are accepted</p>
+      </div>
+    </div>
+
+    <div class="unassigned-area">
+      <div class="area-label" style="padding-top:12px;">// Unassigned — drag into a section ↓</div>
+      <div class="unassigned-scroll">
+        <div id="unassignedList">
+          <div style="font-size:12px;color:var(--muted);font-style:italic;text-align:center;padding:10px 0;">Upload PDFs above to begin</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="toc-scroll">
+      <div class="area-label" style="margin-bottom:10px;">// TOC Preview</div>
+      <div class="toc-sheet">
+        <div class="toc-sheet-title" id="tocHeader">Weekly Reporting Package:</div>
+        <div id="tocBody"><div class="toc-empty-msg">Assign PDFs to sections to build the TOC</div></div>
+      </div>
+    </div>
+
+    <div class="gen-area">
+      <div class="warn-box" id="warnBox"></div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label" id="progressLabel">Preparing…</div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+      </div>
+      <button class="btn-gen-full" id="genBtn" onclick="generatePDF()" disabled>
+        <span class="spinner"></span>
+        <span class="btn-label">⬇ &nbsp;Generate &amp; Download PDF Package</span>
+      </button>
+      <button class="btn-email" id="emailBtn" onclick="openEmailModal()" disabled>
+        ✉ &nbsp;Send via Email
+      </button>
+    </div>
+
+  </div>
+</div>
+
+<!-- ── Email Modal ── -->
+<div class="modal-overlay" id="emailModal" onclick="handleModalOverlayClick(event)">
+  <div class="email-modal">
+    <div class="modal-header">
+      <div class="modal-title">✉ Send Package via Email</div>
+      <button class="modal-close" onclick="closeEmailModal()">×</button>
+    </div>
+    <div class="modal-body">
+
+      <div class="modal-info-bar">
+        <span class="info-icon">📎</span>
+        <span>The PDF will be attached to your email via your default mail app. Make sure you've generated the package first — it's ready when the button above is enabled.</span>
+      </div>
+
+      <div class="field-row">
+        <label class="field-label">Recipients</label>
+        <div class="email-tags-wrap" id="emailTagsWrap" onclick="focusEmailInput()">
+          <input
+            class="email-tag-input"
+            id="emailTagInput"
+            type="email"
+            placeholder="Enter email address…"
+            onkeydown="handleTagKeydown(event)"
+            onblur="handleTagBlur()"
+          >
+        </div>
+        <div class="email-hint">Press Enter, Tab, or comma after each address</div>
+      </div>
+
+      <div class="field-row">
+        <label class="field-label">Subject</label>
+        <input class="text-input" id="emailSubject" type="text" placeholder="Weekly Reporting Package">
+      </div>
+
+      <div class="field-row">
+        <label class="field-label">Message</label>
+        <textarea class="text-input" id="emailMessage" placeholder="Please find attached the Rice Investment Management Weekly Reporting Package."></textarea>
+      </div>
+
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" onclick="closeEmailModal()">Cancel</button>
+      <button class="btn-send" id="sendBtn" onclick="sendEmail()">
+        <span class="spinner"></span>
+        <span class="send-label">📬 &nbsp;Open in Mail App</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="snackbar" id="snackbar"></div>
+
+<script>
+const { PDFDocument, rgb, StandardFonts, PDFName } = PDFLib;
+
+// ── Config ────────────────────────────────────────────────────────────────────
+const SECTIONS = [
+  { id:'s1', num:1, label:'AI Summary',                     tocLabel:'Hebbia AI Summary',                      docs:[], color:'#002469' },
+  { id:'s2', num:2, label:'Investments Project List',       tocLabel:'Investments Project List',               docs:[], color:'#003d8f' },
+  { id:'s3', num:3, label:'Partner Notes',                  tocLabel:'RMC Partner Notes',                      docs:[], color:'#1d5c2e' },
+  { id:'s4', num:4, label:'All Other Notes',                tocLabel:'All Other Notes',                        docs:[], color:'#4a1a6b' },
+  { id:'s5', num:5, label:'Announcements and Letters',      tocLabel:'Weekly Announcements and Letters',       docs:[], color:'#7a2020' },
+  { id:'s6', num:6, label:'Capital Calls & Distributions', tocLabel:'Capital Calls & Distributions',          docs:[], color:'#5a3a0a' },
+  { id:'s7', num:7, label:'Staff Meeting Materials',        tocLabel:'Staff Meeting Materials',                docs:[], color:'#1a4050' },
+];
+const LETTERS = 'abcdefghijklmnopqrstuvwxyz';
+
+let unassigned = [];
+let uid = 0;
+let drag = null;
+
+// ── Global PDF state (for emailing) ──────────────────────────────────────────
+let lastPdfFilename = '';
+let lastPdfBlobUrl  = '';
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(function init() {
+  renderSections();
+  setupUpload();
+  const today = new Date();
+  const months = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const d = today.getDate();
+  const sfx = d===1||d===21||d===31?'st':d===2||d===22?'nd':d===3||d===23?'rd':'th';
+  document.getElementById('pkgDate').value = `${months[today.getMonth()]} ${d}${sfx}, ${today.getFullYear()}`;
+  updateTOCHeader();
+
+  // Pre-fill email subject
+  updateEmailSubject();
+})();
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+function setupUpload() {
+  const drop = document.getElementById('uploadDrop');
+  const inp  = document.getElementById('fileInput');
+  drop.addEventListener('dragover',  e => { e.preventDefault(); drop.classList.add('drag-over'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('drag-over'));
+  drop.addEventListener('drop', e => { e.preventDefault(); drop.classList.remove('drag-over'); handleFiles([...e.dataTransfer.files]); });
+  inp.addEventListener('change', e => { handleFiles([...e.target.files]); inp.value=''; });
+}
+
+async function handleFiles(files) {
+  const pdfs = files.filter(f => /\.pdf$/i.test(f.name));
+  if (pdfs.length < files.length) snack(`${files.length - pdfs.length} file(s) skipped — only PDFs accepted`);
+
+  for (const f of pdfs) {
+    const dup = unassigned.find(d => d.name===f.name) || SECTIONS.some(s => s.docs.find(d => d.name===f.name));
+    if (dup) continue;
+
+    const bytes = await readFileBytes(f);
+    let pageCount = 1;
+    try {
+      const tmp = await PDFDocument.load(bytes, { ignoreEncryption: true });
+      pageCount = tmp.getPageCount();
+    } catch(e) { /* keep 1 */ }
+
+    unassigned.push({ id:'d'+(++uid), name:f.name, bytes, pageCount, tocName: f.name.replace(/\.pdf$/i, '') });
+  }
+
+  renderUA();
+  updateCount();
+}
+
+function readFileBytes(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = e => res(new Uint8Array(e.target.result));
+    r.onerror = rej;
+    r.readAsArrayBuffer(file);
+  });
+}
+
+// ── Rendering ─────────────────────────────────────────────────────────────────
+function renderSections() {
+  const list = document.getElementById('sectionsList');
+  list.innerHTML = '';
+  SECTIONS.forEach(sec => {
+    const cnt = sec.docs.length;
+    const card = document.createElement('div');
+    card.className = 'section-card';
+    card.dataset.secId = sec.id;
+    card.innerHTML = `
+      <div class="sec-header" onclick="toggleSec('${sec.id}')">
+        <div class="sec-bar" style="background:${sec.color}"></div>
+        <div class="sec-num">${sec.num}.</div>
+        <div class="sec-label">${sec.label}</div>
+        <div class="sec-badge" style="background:${cnt>0?sec.color:'#ebe8e2'};color:${cnt>0?'#fff':'#9a9088'};">
+          ${cnt} PDF${cnt!==1?'s':''}
+        </div>
+        <div class="sec-arrow">▼</div>
+      </div>
+      <div class="drop-zone"
+           ondragover="dzOver(event,'${sec.id}')"
+           ondragleave="dzLeave(event)"
+           ondrop="dzDrop(event,'${sec.id}')">
+        ${renderDocItems(sec)}
+      </div>`;
+    list.appendChild(card);
+  });
+  refreshTOC();
+  updateCount();
+}
+
+function renderDocItems(sec) {
+  if (!sec.docs.length)
+    return `<div class="drop-placeholder">⬇ Drag PDFs here</div>`;
+  let startPg = getSecStartPage(sec.id);
+  return `<div class="doc-items">${sec.docs.map(doc => {
+    const pg = startPg; startPg += doc.pageCount;
+    const displayName = doc.tocName;
+    const isRenamed = displayName !== doc.name.replace(/\.pdf$/i, '');
+    return `<div class="doc-item" draggable="true" data-doc-id="${doc.id}" data-sec-id="${sec.id}"
+       ondragstart="dStart(event,'${doc.id}','${sec.id}')" ondragend="dEnd()">
+      <span class="doc-handle">⠿</span>
+      <span>📕</span>
+      <span class="doc-name${isRenamed ? ' renamed' : ''}" title="${doc.name}">${displayName}</span>
+      <button class="doc-rename" onclick="editDocName('${doc.id}',event)" title="Rename in TOC">✎</button>
+      <span class="doc-pages">${doc.pageCount}pp</span>
+      <span class="doc-pg-start">p.${pg}</span>
+      <button class="doc-remove" onclick="removeDoc('${sec.id}','${doc.id}')">✕</button>
+    </div>`;
+  }).join('')}</div>`;
+}
+
+function renderUA() {
+  const el = document.getElementById('unassignedList');
+  if (!unassigned.length) {
+    el.innerHTML = `<div style="font-size:12px;color:var(--muted);font-style:italic;text-align:center;padding:10px 0;">All PDFs assigned ✓</div>`;
+    return;
+  }
+  el.innerHTML = unassigned.map(doc => {
+    const isRenamed = doc.tocName !== doc.name.replace(/\.pdf$/i, '');
+    return `
+    <div class="ua-item" draggable="true" data-doc-id="${doc.id}"
+         ondragstart="dStart(event,'${doc.id}',null)" ondragend="dEnd()">
+      <span>📕</span>
+      <span class="doc-name${isRenamed ? ' renamed' : ''}" title="${doc.name}">${doc.tocName}</span>
+      <span class="ua-pages">${doc.pageCount}pp</span>
+      <button class="ua-rename" onclick="editDocName('${doc.id}',event)" title="Rename in TOC">✎</button>
+    </div>`;
+  }).join('');
+}
+
+// ── Drag ──────────────────────────────────────────────────────────────────────
+function dStart(e, docId, fromSec) {
+  drag = { docId, fromSec };
+  e.dataTransfer.effectAllowed = 'move';
+  setTimeout(() => document.querySelectorAll(`[data-doc-id="${docId}"]`).forEach(el => el.classList.add('dragging')), 0);
+}
+function dEnd() { document.querySelectorAll('.dragging').forEach(el => el.classList.remove('dragging')); drag = null; }
+function dzOver(e, id) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function dzLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+
+function dzDrop(e, targetSecId) {
+  e.preventDefault(); e.currentTarget.classList.remove('drag-over');
+  if (!drag) return;
+  const { docId, fromSec } = drag;
+  let doc;
+  if (!fromSec) {
+    const i = unassigned.findIndex(d => d.id===docId); if (i===-1) return;
+    doc = unassigned.splice(i,1)[0];
+  } else {
+    const s = SECTIONS.find(s=>s.id===fromSec); const i = s.docs.findIndex(d=>d.id===docId); if (i===-1) return;
+    doc = s.docs.splice(i,1)[0];
+  }
+  const tgt = SECTIONS.find(s=>s.id===targetSecId);
+  if (!tgt.docs.find(d=>d.id===doc.id)) { tgt.docs.push(doc); snack(`"${doc.name.replace(/\.pdf$/i,'')}" → ${tgt.label}`); }
+  renderUA(); renderSections();
+}
+
+function removeDoc(secId, docId) {
+  const s = SECTIONS.find(s=>s.id===secId); const i = s.docs.findIndex(d=>d.id===docId); if(i===-1) return;
+  const doc = s.docs.splice(i,1)[0]; unassigned.unshift(doc);
+  renderUA(); renderSections(); snack(`"${doc.name.replace(/\.pdf$/i,'')}" returned`);
+}
+
+function toggleSec(secId) { document.querySelector(`.section-card[data-sec-id="${secId}"]`).classList.toggle('collapsed'); }
+
+// ── TOC ───────────────────────────────────────────────────────────────────────
+function getSecStartPage(secId) {
+  let pg = 2; // TOC is page 1
+  for (const sec of SECTIONS) {
+    if (sec.id === secId) return pg;
+    sec.docs.forEach(d => { pg += d.pageCount; });
+  }
+  return pg;
+}
+
+function updateTOCHeader() {
+  const date = document.getElementById('pkgDate').value.trim();
+  document.getElementById('tocHeader').textContent = date ? `Weekly Reporting Package – ${date}:` : 'Weekly Reporting Package:';
+  updateEmailSubject();
+}
+
+function refreshTOC() {
+  const body = document.getElementById('tocBody');
+  const hasAny = SECTIONS.some(s => s.docs.length > 0);
+  document.getElementById('genBtn').disabled = !hasAny;
+  if (!hasAny) { body.innerHTML = `<div class="toc-empty-msg">Assign PDFs to sections to build the TOC</div>`; return; }
+
+  let pg = 2; let sNum = 1; let html = '';
+  SECTIONS.forEach(sec => {
+    if (!sec.docs.length) return;
+    const multi = sec.docs.length > 1;
+    const sPage = pg;
+    if (!multi) {
+      pg += sec.docs[0].pageCount;
+      const name = sec.docs[0].tocName;
+      html += `<div class="toc-section-row">
+        <span class="toc-num">${sNum}.</span>
+        <span class="toc-section-name">${sec.tocLabel}${name !== sec.tocLabel ? ` — ${name}` : ''}</span>
+        <span class="toc-dots"></span>
+        <span class="toc-page-ref">Page ${sPage}</span>
+      </div>`;
+    } else {
+      html += `<div class="toc-section-row">
+        <span class="toc-num">${sNum}.</span>
+        <span class="toc-section-name">${sec.tocLabel}</span>
+        <span class="toc-dots"></span>
+        <span class="toc-page-ref">Page ${sPage}</span>
+      </div>`;
+      sec.docs.forEach((doc, di) => {
+        const dPg = pg; pg += doc.pageCount;
+        const name = doc.tocName;
+        html += `<div class="toc-sub-row">
+          <span class="toc-sub-letter">${LETTERS[di]})</span>
+          <span class="toc-sub-name">${name}</span>
+          <span class="toc-dots"></span>
+          <span class="toc-sub-page">Page ${dPg}</span>
+        </div>`;
+      });
+    }
+    sNum++;
+  });
+  body.innerHTML = html;
+}
+
+function updateCount() {
+  const total = SECTIONS.reduce((n,s)=>n+s.docs.length,0) + unassigned.length;
+  const assigned = SECTIONS.reduce((n,s)=>n+s.docs.length,0);
+  document.getElementById('countBadge').textContent = total===0 ? '0 PDFs' : `${assigned}/${total} PDFs assigned`;
+}
+
+// ── PDF Generation ────────────────────────────────────────────────────────────
+async function generatePDF() {
+  const assignedSections = SECTIONS.filter(s => s.docs.length > 0);
+  if (!assignedSections.length) return;
+
+  const btn      = document.getElementById('genBtn');
+  const progWrap = document.getElementById('progressWrap');
+  const warnBox  = document.getElementById('warnBox');
+  const emailBtn = document.getElementById('emailBtn');
+
+  btn.disabled = true; btn.classList.add('loading');
+  emailBtn.disabled = true;
+  progWrap.classList.add('visible'); warnBox.classList.remove('visible');
+  setProgress(0, 'Creating TOC page…');
+
+  await delay(50);
+
+  try {
+    // 1. Create the merged PDF
+    const mergedPdf = await PDFDocument.create();
+    const helveticaBold    = await mergedPdf.embedFont(StandardFonts.HelveticaBold);
+    const helvetica        = await mergedPdf.embedFont(StandardFonts.Helvetica);
+    const helveticaOblique = await mergedPdf.embedFont(StandardFonts.HelveticaOblique);
+
+    // ── Build TOC page(s) ───────────────────────────────────────────────────
+    const pageW = 612, pageH = 792; // US Letter
+    const marginL = 72, marginR = 72, marginTop = 72, marginBot = 72;
+
+    setProgress(10, 'Drawing Table of Contents…');
+    await delay(30);
+
+    const date = document.getElementById('pkgDate').value.trim();
+    const tocTitle = date ? `Weekly Reporting Package \u2013 ${date}:` : 'Weekly Reporting Package:';
+
+    const tocLines = buildTOCLines(assignedSections);
+
+    // Collection for link annotations: { page, rect, destPageNum }
+    const tocAnnotData = [];
+
+    let tocPage = mergedPdf.addPage([pageW, pageH]);
+    let y = pageH - marginTop;
+    const lineH = 18, subLineH = 16, sectionGap = 8;
+
+    // Title — centered, bold, underlined
+    const titleSize = 13;
+    const titleW = helveticaBold.widthOfTextAtSize(tocTitle, titleSize);
+    const titleX = (pageW - titleW) / 2;
+    tocPage.drawText(tocTitle, { x: titleX, y, font: helveticaBold, size: titleSize, color: rgb(0,0,0) });
+    tocPage.drawLine({ start:{x:titleX, y:y-2}, end:{x:titleX+titleW, y:y-2}, thickness:0.8, color:rgb(0,0,0) });
+    y -= titleSize + 20;
+
+    for (const line of tocLines) {
+      if (y < marginBot + 20) {
+        tocPage = mergedPdf.addPage([pageW, pageH]);
+        y = pageH - marginTop;
+      }
+
+      if (line.type === 'section') {
+        if (y < pageH - marginTop - 30) y -= sectionGap;
+        const numText  = `${line.sNum}.`;
+        const pageText = `Page ${line.page}`;
+        const pgW      = helvetica.widthOfTextAtSize(pageText, 12);
+
+        tocPage.drawText(numText, { x: marginL, y, font: helvetica, size: 12, color: rgb(0,0,0) });
+        tocPage.drawText(line.label, { x: marginL + 20, y, font: helvetica, size: 12, color: rgb(0,0,0) });
+        tocPage.drawText(pageText, { x: pageW - marginR - pgW, y, font: helvetica, size: 12, color: rgb(0,0,0) });
+        drawDottedLeader(tocPage, helvetica, marginL + 20 + helvetica.widthOfTextAtSize(line.label, 12) + 4, pageW - marginR - pgW - 4, y, 12);
+
+        // Record annotation for this row
+        tocAnnotData.push({ page: tocPage, rect: [marginL, y - 4, pageW - marginR, y + 11], destPageNum: line.page });
+
+        y -= lineH;
+
+      } else if (line.type === 'sub') {
+        const letterText = `${line.letter})`;
+        const pageText   = `Page ${line.page}`;
+        const pgW        = helveticaOblique.widthOfTextAtSize(pageText, 11);
+        const indent     = marginL + 26;
+
+        tocPage.drawText(letterText, { x: indent, y, font: helveticaOblique, size: 11, color: rgb(0,0,0) });
+        tocPage.drawText(line.label, { x: indent + 18, y, font: helveticaOblique, size: 11, color: rgb(0,0,0) });
+        tocPage.drawText(pageText, { x: pageW - marginR - pgW, y, font: helveticaOblique, size: 11, color: rgb(0,0,0) });
+        drawDottedLeader(tocPage, helveticaOblique, indent + 18 + helveticaOblique.widthOfTextAtSize(line.label, 11) + 4, pageW - marginR - pgW - 4, y, 11);
+
+        // Record annotation for sub-item row
+        tocAnnotData.push({ page: tocPage, rect: [indent, y - 4, pageW - marginR, y + 10], destPageNum: line.page });
+
+        y -= subLineH;
+      }
+    }
+
+    setProgress(25, 'Merging PDFs…');
+    await delay(30);
+
+    // 2. Append each PDF in order
+    const allDocs    = assignedSections.flatMap(s => s.docs);
+    const failedDocs = [];
+    let done = 0;
+
+    for (const doc of allDocs) {
+      try {
+        setProgress(25 + Math.round((done / allDocs.length) * 60), `Merging: ${doc.name.replace(/\.pdf$/i,'')}…`);
+        await delay(10);
+        const srcPdf = await PDFDocument.load(doc.bytes, { ignoreEncryption: true });
+        const indices = srcPdf.getPageIndices();
+        const pages   = await mergedPdf.copyPages(srcPdf, indices);
+        pages.forEach(p => mergedPdf.addPage(p));
+      } catch(err) {
+        failedDocs.push(doc.name);
+        console.error(`Failed to merge ${doc.name}:`, err);
+      }
+      done++;
+    }
+
+    setProgress(87, 'Adding page numbers…');
+    await delay(30);
+
+    // 3. Add page numbers to every page
+    const totalPages = mergedPdf.getPageCount();
+    for (let i = 0; i < totalPages; i++) {
+      const pg = mergedPdf.getPage(i);
+      const { width, height } = pg.getSize();
+      const pgNumText = `${i + 1}`;
+      const pgNumW    = helvetica.widthOfTextAtSize(pgNumText, 10);
+      pg.drawText(pgNumText, {
+        x: (width - pgNumW) / 2,
+        y: 28,
+        font: helvetica,
+        size: 10,
+        color: rgb(0.45, 0.45, 0.45),
+      });
+    }
+
+    setProgress(92, 'Adding TOC hyperlinks…');
+    await delay(20);
+
+    // 4. Add clickable link annotations to TOC entries
+    for (const ann of tocAnnotData) {
+      const destIdx = ann.destPageNum - 1; // convert 1-indexed → 0-indexed
+      if (destIdx < 0 || destIdx >= mergedPdf.getPageCount()) continue;
+
+      const destPg  = mergedPdf.getPage(destIdx);
+      const linkRef = mergedPdf.context.register(
+        mergedPdf.context.obj({
+          Type:    'Annot',
+          Subtype: 'Link',
+          Rect:    ann.rect,
+          Border:  [0, 0, 0],
+          Dest:    [destPg.ref, 'Fit'],
+        })
+      );
+
+      // Attach annotation to the correct TOC page
+      const existingAnnots = ann.page.node.get(PDFName.of('Annots'));
+      if (existingAnnots) {
+        existingAnnots.push(linkRef);
+      } else {
+        ann.page.node.set(PDFName.of('Annots'), mergedPdf.context.obj([linkRef]));
+      }
+    }
+
+    setProgress(96, 'Saving PDF…');
+    await delay(30);
+
+    // 5. Save & download
+    const pdfBytes = await mergedPdf.save();
+    const dateSlug = date ? date.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') : 'package';
+    const filename = `rice-weekly-reporting-${dateSlug}.pdf`;
+
+    // Store for emailing
+    if (lastPdfBlobUrl) URL.revokeObjectURL(lastPdfBlobUrl);
+    const blob      = new Blob([pdfBytes], { type: 'application/pdf' });
+    lastPdfBlobUrl  = URL.createObjectURL(blob);
+    lastPdfFilename = filename;
+
+    triggerDownload(pdfBytes, filename);
+
+    setProgress(100, 'Done!');
+    await delay(600);
+
+    // Enable email button after successful generation
+    emailBtn.disabled = false;
+
+    if (failedDocs.length) {
+      warnBox.textContent = `⚠ ${failedDocs.length} file(s) could not be merged (may be password-protected or corrupted): ${failedDocs.join(', ')}`;
+      warnBox.classList.add('visible');
+    }
+
+    snack(`✓ Package downloaded — ${mergedPdf.getPageCount()} pages total`);
+
+  } catch(err) {
+    console.error(err);
+    warnBox.textContent = `Error generating PDF: ${err.message}`;
+    warnBox.classList.add('visible');
+    snack('Error generating PDF — see details above');
+  } finally {
+    progWrap.classList.remove('visible');
+    btn.disabled = false; btn.classList.remove('loading');
+    document.getElementById('genBtn').disabled = !SECTIONS.some(s=>s.docs.length);
+  }
+}
+
+function buildTOCLines(assignedSections) {
+  const lines = [];
+  let pg = 2; let sNum = 1;
+  SECTIONS.forEach(sec => {
+    if (!sec.docs.length) return;
+    const multi = sec.docs.length > 1;
+    const sPage = pg;
+
+    if (!multi) {
+      pg += sec.docs[0].pageCount;
+      lines.push({ type:'section', sNum, label: sec.tocLabel, page: sPage });
+    } else {
+      lines.push({ type:'section', sNum, label: sec.tocLabel, page: sPage });
+      sec.docs.forEach((doc, di) => {
+        const dPg = pg; pg += doc.pageCount;
+        lines.push({ type:'sub', letter: LETTERS[di], label: doc.tocName, page: dPg });
+      });
+    }
+    sNum++;
+  });
+  return lines;
+}
+
+function drawDottedLeader(page, font, x1, x2, y, size) {
+  if (x2 <= x1 + 8) return;
+  const dot  = '.';
+  const dotW = font.widthOfTextAtSize(dot, size);
+  const gap  = dotW + 1;
+  let x = x1 + 4;
+  while (x + dotW < x2 - 4) {
+    page.drawText(dot, { x, y, font, size, color: rgb(0.5,0.5,0.5) });
+    x += gap;
+  }
+}
+
+// ── Doc Name Editing ──────────────────────────────────────────────────────────
+function findDoc(docId) {
+  const ua = unassigned.find(d => d.id === docId);
+  if (ua) return ua;
+  for (const sec of SECTIONS) {
+    const d = sec.docs.find(d => d.id === docId);
+    if (d) return d;
+  }
+  return null;
+}
+
+function editDocName(docId, event) {
+  event.stopPropagation(); // prevent drag start
+  const doc = findDoc(docId);
+  if (!doc) return;
+
+  // Find the name span in the DOM for this doc
+  const item = document.querySelector(`[data-doc-id="${docId}"]`);
+  if (!item) return;
+  const nameEl = item.querySelector('.doc-name');
+  if (!nameEl) return;
+
+  const savedName = doc.tocName;
+
+  // Replace name span with an inline input
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.value = savedName;
+  input.className = 'doc-name-input';
+  input.setAttribute('data-editing', docId);
+  nameEl.replaceWith(input);
+  input.focus();
+  input.select();
+
+  // Hide rename + remove buttons while editing
+  item.querySelectorAll('.doc-rename, .ua-rename').forEach(b => b.style.visibility = 'hidden');
+
+  let committed = false;
+
+  function commit() {
+    if (committed) return;
+    committed = true;
+    const newName = input.value.trim() || savedName;
+    doc.tocName = newName;
+    renderSections();
+    renderUA();
+  }
+
+  input.addEventListener('blur', commit);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter')  { e.preventDefault(); input.blur(); }
+    if (e.key === 'Escape') { input.value = savedName; input.blur(); }
+  });
+}
+
+
+function setProgress(pct, label) {
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressLabel').textContent = label;
+}
+
+function triggerDownload(bytes, filename) {
+  const blob = new Blob([bytes], { type:'application/pdf' });
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename });
+  a.click(); URL.revokeObjectURL(a.href);
+}
+
+function delay(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+let snackT;
+function snack(msg) {
+  const el = document.getElementById('snackbar');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(snackT); snackT = setTimeout(() => el.classList.remove('show'), 3500);
+}
+
+// ── Email Tags ────────────────────────────────────────────────────────────────
+const emailTags = [];
+
+function focusEmailInput() {
+  document.getElementById('emailTagInput').focus();
+}
+
+function isValidEmail(v) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
+}
+
+function addEmailTag(value) {
+  const val = value.trim().replace(/,+$/, '');
+  if (!val) return;
+  // Avoid duplicates
+  if (emailTags.includes(val)) {
+    document.getElementById('emailTagInput').value = '';
+    return;
+  }
+  emailTags.push(val);
+  renderEmailTags();
+  document.getElementById('emailTagInput').value = '';
+}
+
+function removeEmailTag(idx) {
+  emailTags.splice(idx, 1);
+  renderEmailTags();
+}
+
+function renderEmailTags() {
+  const wrap = document.getElementById('emailTagsWrap');
+  const input = document.getElementById('emailTagInput');
+  // Remove all tags (not the input)
+  wrap.querySelectorAll('.email-tag').forEach(el => el.remove());
+  // Re-insert before the input
+  emailTags.forEach((tag, i) => {
+    const span = document.createElement('span');
+    span.className = `email-tag${isValidEmail(tag) ? '' : ' invalid'}`;
+    span.innerHTML = `${tag}<button class="email-tag-remove" onclick="removeEmailTag(${i})">×</button>`;
+    wrap.insertBefore(span, input);
+  });
+}
+
+function handleTagKeydown(e) {
+  const input = e.target;
+  if (['Enter', 'Tab', ','].includes(e.key)) {
+    e.preventDefault();
+    if (input.value.trim()) addEmailTag(input.value);
+  } else if (e.key === 'Backspace' && !input.value && emailTags.length) {
+    emailTags.pop();
+    renderEmailTags();
+  }
+}
+
+function handleTagBlur() {
+  const input = document.getElementById('emailTagInput');
+  if (input.value.trim()) addEmailTag(input.value);
+}
+
+// ── Email Modal ───────────────────────────────────────────────────────────────
+function updateEmailSubject() {
+  const date = document.getElementById('pkgDate')?.value.trim();
+  const subjectEl = document.getElementById('emailSubject');
+  if (subjectEl) {
+    subjectEl.value = date
+      ? `Rice Investment Management – Weekly Reporting Package (${date})`
+      : 'Rice Investment Management – Weekly Reporting Package';
+  }
+}
+
+function openEmailModal() {
+  updateEmailSubject();
+  // Pre-fill message if empty
+  const msgEl = document.getElementById('emailMessage');
+  if (!msgEl.value.trim()) {
+    const date = document.getElementById('pkgDate').value.trim();
+    msgEl.value = `Please find attached the Rice Investment Management Weekly Reporting Package${date ? ` for ${date}` : ''}.`;
+  }
+  document.getElementById('emailModal').classList.add('open');
+  setTimeout(() => focusEmailInput(), 200);
+}
+
+function closeEmailModal() {
+  document.getElementById('emailModal').classList.remove('open');
+}
+
+function handleModalOverlayClick(e) {
+  if (e.target === document.getElementById('emailModal')) closeEmailModal();
+}
+
+function sendEmail() {
+  // Flush any pending input
+  const inputVal = document.getElementById('emailTagInput').value.trim();
+  if (inputVal) addEmailTag(inputVal);
+
+  const validTags = emailTags.filter(isValidEmail);
+  if (!validTags.length) {
+    snack('⚠ Please add at least one valid recipient email');
+    return;
+  }
+
+  const subject = document.getElementById('emailSubject').value.trim() || 'Weekly Reporting Package';
+  const message = document.getElementById('emailMessage').value.trim();
+
+  // Build the mailto link
+  const toParam      = validTags.map(encodeURIComponent).join(',');
+  const subjectParam = encodeURIComponent(subject);
+  const bodyParam    = encodeURIComponent(
+    message +
+    '\n\n' +
+    `[Attachment: ${lastPdfFilename || 'rice-weekly-reporting.pdf'}]\n` +
+    'Please attach the downloaded PDF to this email before sending.'
+  );
+
+  const mailtoLink = `mailto:${toParam}?subject=${subjectParam}&body=${bodyParam}`;
+
+  // Also trigger a fresh PDF download so the file is ready to attach
+  if (lastPdfBlobUrl) {
+    const a = Object.assign(document.createElement('a'), {
+      href: lastPdfBlobUrl,
+      download: lastPdfFilename || 'rice-weekly-reporting.pdf',
+    });
+    a.click();
+  }
+
+  // Small delay so download starts before mail client opens
+  setTimeout(() => {
+    window.location.href = mailtoLink;
+    closeEmailModal();
+    snack('✓ PDF downloaded — attach it to the email that just opened');
+  }, 400);
+}
+</script>
+</body>
+</html>
